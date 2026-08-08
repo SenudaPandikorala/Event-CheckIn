@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Event Check-In</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12151c; --surface:#1a1f29; --surface-2:#212836; --border:#2a3142;
+    --text:#f2f0ea; --muted:#8a93a6; --amber:#e8a33d;
+    --green:#34c77a; --green-bg:#173226; --red:#ff5c5c; --red-bg:#331a1a;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+  #app{max-width:720px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;}
+  header{padding:20px 20px 0 20px;}
+  .title-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
+  .brand{display:flex;align-items:center;gap:8px;}
+  .brand .mark{width:10px;height:10px;border-radius:2px;background:var(--amber);transform:rotate(45deg);}
+  .event-name-input{background:transparent;border:none;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:600;letter-spacing:-0.01em;outline:none;border-bottom:1px dashed transparent;padding:0;max-width:280px;}
+  .event-name-input:focus{border-bottom:1px dashed var(--amber);}
+  .count-pill{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:4px 9px;border-radius:20px;white-space:nowrap;}
+  nav{display:flex;gap:6px;margin-top:18px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:4px;}
+  nav button{flex:1;padding:10px 8px;border:none;background:transparent;color:var(--muted);font-weight:600;font-size:13.5px;border-radius:9px;cursor:pointer;transition:background .15s,color .15s;}
+  nav button.active{background:var(--amber);color:#20150a;}
+  main{flex:1;padding:20px;}
+  .panel{display:none;}
+  .panel.active{display:block;animation:fade .2s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;}
+  .field{margin-bottom:14px;}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:500;}
+  input[type=text], input[type=tel], input[type=number]{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:15px;font-family:'Inter',sans-serif;outline:none;}
+  input:focus{border-color:var(--amber);}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:14.5px;width:100%;transition:opacity .15s, transform .1s;}
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{background:var(--amber);color:#20150a;}
+  .btn-secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--border);}
+  .btn-danger{background:var(--red-bg);color:var(--red);border:1px solid #4a2323;}
+  .btn:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-row{display:flex;gap:8px;margin-top:6px;}
+  .btn-row .btn{width:auto;flex:1;}
+  .ticket-result{margin-top:16px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;text-align:center;}
+  .ticket-id{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--amber);letter-spacing:0.05em;margin-bottom:10px;}
+  #ticketCanvasWrap{display:flex;justify-content:center;margin:6px 0 12px 0;}
+  #ticketCanvasWrap canvas{border-radius:10px;max-width:100%;height:auto;box-shadow:0 6px 24px rgba(0,0,0,.3);}
+  .search-row{margin-bottom:14px;}
+  .ticket-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:var(--surface-2);cursor:pointer;}
+  .ticket-row:active{background:var(--surface);}
+  .ticket-row .info .name{font-weight:600;font-size:14.5px;}
+  .ticket-row .info .meta{font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:2px;}
+  .badge{font-size:11px;font-weight:700;padding:4px 9px;border-radius:20px;white-space:nowrap;}
+  .badge-valid{background:var(--green-bg);color:var(--green);}
+  .badge-used{background:var(--surface);color:var(--muted);border:1px solid var(--border);}
+  .empty-state{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px;}
+  #reader{width:100%;border-radius:var(--radius);overflow:hidden;background:#000;}
+  .scan-placeholder{background:var(--surface);border:1px dashed var(--border);border-radius:var(--radius);padding:40px 20px;text-align:center;color:var(--muted);font-size:14px;}
+  .scan-result{border-radius:var(--radius);padding:22px;text-align:center;margin-top:14px;border:1px solid;}
+  .scan-result.valid{background:var(--green-bg);border-color:#1f5c3f;}
+  .scan-result.used{background:var(--red-bg);border-color:#4a2323;}
+  .scan-result.notfound{background:var(--surface-2);border-color:var(--border);}
+  .scan-status{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;margin-bottom:6px;}
+  .scan-result.valid .scan-status{color:var(--green);}
+  .scan-result.used .scan-status{color:var(--red);}
+  .scan-result.notfound .scan-status{color:var(--muted);}
+  .scan-name{font-size:20px;font-weight:700;margin-top:4px;}
+  .scan-sub{color:var(--muted);font-size:13px;margin-top:3px;}
+  .divider-label{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11.5px;margin:18px 0 12px 0;}
+  .divider-label::before,.divider-label::after{content:"";flex:1;height:1px;background:var(--border);}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:11px 18px;border-radius:10px;font-size:13.5px;z-index:60;box-shadow:0 4px 20px rgba(0,0,0,.4);}
+  #qrHidden{position:absolute;left:-9999px;top:-9999px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title-row">
+      <div class="brand">
+        <div class="mark"></div>
+        <input id="eventNameInput" class="event-name-input" value="Event Check-In" />
+      </div>
+      <div class="count-pill" id="countPill">0 registered</div>
+    </div>
+    <nav>
+      <button class="tab-btn active" data-tab="register">Register</button>
+      <button class="tab-btn" data-tab="tickets">Tickets</button>
+      <button class="tab-btn" data-tab="scan">Scan</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- REGISTER -->
+    <section class="panel active" id="panel-register">
+      <div class="card">
+        <div class="field">
+          <label for="regName">Full name</label>
+          <input type="text" id="regName" placeholder="e.g. Nimal Perera" />
+        </div>
+        <div class="field">
+          <label for="regNic">NIC number</label>
+          <input type="text" id="regNic" placeholder="e.g. 200012345678" />
+        </div>
+        <div class="field">
+          <label for="regPhone">Phone (optional)</label>
+          <input type="tel" id="regPhone" placeholder="e.g. 0771234567" />
+        </div>
+        <div class="field">
+          <label for="regPeople">Number of people on this ticket</label>
+          <input type="number" id="regPeople" min="1" value="1" />
+        </div>
+        <button class="btn btn-primary" id="registerBtn">Register &amp; generate ticket</button>
+      </div>
+
+      <div class="ticket-result" id="regResult" style="display:none;">
+        <div class="ticket-id" id="regTicketId"></div>
+        <div id="ticketCanvasWrap"></div>
+        <div class="btn-row" style="margin-top:16px;">
+          <button class="btn btn-secondary" id="downloadTicketBtn">Download ticket PNG</button>
+          <button class="btn btn-secondary" id="printTicketBtn">Print</button>
+        </div>
+        <button class="btn btn-primary" id="regAnotherBtn" style="margin-top:8px;">Register next person</button>
+      </div>
+    </section>
+
+    <!-- TICKETS -->
+    <section class="panel" id="panel-tickets">
+      <div class="search-row">
+        <input type="text" id="searchInput" placeholder="Search by name, NIC or ticket ID" />
+      </div>
+      <div id="ticketsList"><div class="empty-state">Loading tickets…</div></div>
+    </section>
+
+    <!-- SCAN -->
+    <section class="panel" id="panel-scan">
+      <div class="card" style="margin-bottom:14px;">
+        <div id="reader" style="display:none;"></div>
+        <div class="scan-placeholder" id="scanPlaceholder">
+          Tap start to scan tickets at the door.<br>
+          If the camera doesn't open, open this page in a new browser tab.
+        </div>
+        <div class="btn-row" style="margin-top:12px;">
+          <button class="btn btn-primary" id="startScanBtn">Start scanning</button>
+          <button class="btn btn-danger" id="stopScanBtn" style="display:none;">Stop</button>
+        </div>
+      </div>
+      <div id="scanResultBox"></div>
+      <div class="divider-label">or check manually</div>
+      <div class="card">
+        <div class="field" style="margin-bottom:10px;">
+          <label for="manualId">Ticket ID</label>
+          <input type="text" id="manualId" placeholder="e.g. T-4F82A1" style="text-transform:uppercase;" />
+        </div>
+        <button class="btn btn-secondary" id="manualCheckBtn">Check ticket</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="qrHidden"></div>
+
+<script>
+(function(){
+  const API = ''; // same origin as the backend
+
+  const els = {
+    eventNameInput: document.getElementById('eventNameInput'),
+    countPill: document.getElementById('countPill'),
+    regName: document.getElementById('regName'),
+    regNic: document.getElementById('regNic'),
+    regPhone: document.getElementById('regPhone'),
+    regPeople: document.getElementById('regPeople'),
+    registerBtn: document.getElementById('registerBtn'),
+    regResult: document.getElementById('regResult'),
+    regTicketId: document.getElementById('regTicketId'),
+    regAnotherBtn: document.getElementById('regAnotherBtn'),
+    downloadTicketBtn: document.getElementById('downloadTicketBtn'),
+    printTicketBtn: document.getElementById('printTicketBtn'),
+    searchInput: document.getElementById('searchInput'),
+    ticketsList: document.getElementById('ticketsList'),
+    reader: document.getElementById('reader'),
+    scanPlaceholder: document.getElementById('scanPlaceholder'),
+    startScanBtn: document.getElementById('startScanBtn'),
+    stopScanBtn: document.getElementById('stopScanBtn'),
+    scanResultBox: document.getElementById('scanResultBox'),
+    manualId: document.getElementById('manualId'),
+    manualCheckBtn: document.getElementById('manualCheckBtn'),
+  };
+
+  let html5QrCode = null;
+  let scanLocked = false;
+  let currentTicketCanvas = null;
+  let currentTicket = null;
+
+  function toast(msg){
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(()=>t.remove(), 2200);
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ---------- Tabs ----------
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+      if(btn.dataset.tab === 'tickets'){ refreshTicketsList(); }
+      if(btn.dataset.tab !== 'scan'){ stopScanning(); }
+    });
+  });
+
+  // Event name is cosmetic only, stored per-browser
+  (function initEventName(){
+    const saved = localStorage_safe_get('eventName');
+    if(saved) els.eventNameInput.value = saved;
+  })();
+  els.eventNameInput.addEventListener('input', ()=>{
+    localStorage_safe_set('eventName', els.eventNameInput.value);
+  });
+  function localStorage_safe_get(k){ try{ return window.localStorage.getItem(k); }catch(e){ return null; } }
+  function localStorage_safe_set(k,v){ try{ window.localStorage.setItem(k,v); }catch(e){} }
+
+  async function refreshCount(){
+    try{
+      const res = await fetch(API + '/api/tickets');
+      const data = await res.json();
+      els.countPill.textContent = data.length + ' registered';
+    }catch(e){}
+  }
+
+  // ---------- Register ----------
+  els.registerBtn.addEventListener('click', async ()=>{
+    const name = els.regName.value.trim();
+    const nic = els.regNic.value.trim();
+    const phone = els.regPhone.value.trim();
+    const numberOfPeople = parseInt(els.regPeople.value, 10) || 1;
+    if(!name || !nic){ toast('Enter name and NIC'); return; }
+
+    els.registerBtn.disabled = true;
+    els.registerBtn.textContent = 'Registering…';
+    try{
+      const res = await fetch(API + '/api/register', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ name, nic, phone, numberOfPeople })
+      });
+      if(!res.ok){ throw new Error('Server error'); }
+      const ticket = await res.json();
+      await showRegResult(ticket);
+      els.regName.value=''; els.regNic.value=''; els.regPhone.value=''; els.regPeople.value='1';
+      refreshCount();
+    }catch(e){
+      toast('Could not save ticket — check your connection and try again');
+      console.error(e);
+    }finally{
+      els.registerBtn.disabled = false;
+      els.registerBtn.textContent = 'Register & generate ticket';
+    }
+  });
+
+  // Draws QR + name + ticket ID + people count onto one canvas (the "ticket")
+  async function buildTicketCanvas(ticket){
+    return new Promise((resolve)=>{
+      const qrHidden = document.getElementById('qrHidden');
+      qrHidden.innerHTML = '';
+      new QRCode(qrHidden, { text: ticket.ticketId, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
+
+      setTimeout(()=>{
+        const qrEl = qrHidden.querySelector('img') || qrHidden.querySelector('canvas');
+        const qrImg = new Image();
+        qrImg.onload = ()=>{
+          const canvas = document.createElement('canvas');
+          const W = 420, H = 620;
+          canvas.width = W; canvas.height = H;
+          const ctx = canvas.getContext('2d');
+
+          // Card background
+          ctx.fillStyle = '#ffffff';
+          roundRect(ctx, 0, 0, W, H, 20); ctx.fill();
+          ctx.strokeStyle = '#e5e5e5'; ctx.lineWidth = 1;
+          roundRect(ctx, 0.5, 0.5, W-1, H-1, 20); ctx.stroke();
+
+          // Header
+          ctx.fillStyle = '#12151c';
+          ctx.font = '600 20px Arial';
+          ctx.textAlign = 'center';
+          wrapText(ctx, els.eventNameInput.value || 'Event Ticket', W/2, 46, W-60, 24);
+
+          // QR
+          const qrSize = 240;
+          ctx.drawImage(qrImg, (W-qrSize)/2, 76, qrSize, qrSize);
+
+          // Divider
+          ctx.strokeStyle = '#eeeeee';
+          ctx.beginPath(); ctx.moveTo(40, 340); ctx.lineTo(W-40, 340); ctx.stroke();
+
+          // Name
+          ctx.fillStyle = '#12151c';
+          ctx.font = '700 22px Arial';
+          ctx.fillText(ticket.name, W/2, 380);
+
+          // Ticket ID
+          ctx.fillStyle = '#e8a33d';
+          ctx.font = '600 16px monospace';
+          ctx.fillText(ticket.ticketId, W/2, 410);
+
+          // Number of people
+          ctx.fillStyle = '#888888';
+          ctx.font = '500 14px Arial';
+          const peopleLabel = ticket.numberOfPeople === 1 ? '1 person' : (ticket.numberOfPeople + ' people');
+          ctx.fillText('Valid for ' + peopleLabel, W/2, 440);
+
+          resolve(canvas);
+        };
+        qrImg.src = (qrEl.tagName === 'CANVAS') ? qrEl.toDataURL('image/png') : qrEl.src;
+      }, 60);
+    });
+  }
+
+  function roundRect(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+    const words = text.split(' ');
+    let line = '', lines = [];
+    for(let i=0;i<words.length;i++){
+      const test = line + words[i] + ' ';
+      if(ctx.measureText(test).width > maxWidth && i > 0){ lines.push(line); line = words[i] + ' '; }
+      else { line = test; }
+    }
+    lines.push(line);
+    lines.forEach((l, idx)=> ctx.fillText(l.trim(), x, y + idx*lineHeight));
+  }
+
+  async function showRegResult(ticket){
+    currentTicket = ticket;
+    els.regResult.style.display = 'block';
+    els.regTicketId.textContent = ticket.ticketId;
+    const wrap = document.getElementById('ticketCanvasWrap');
+    wrap.innerHTML = '<div class="empty-state">Generating…</div>';
+    const canvas = await buildTicketCanvas(ticket);
+    currentTicketCanvas = canvas;
+    wrap.innerHTML = '';
+    wrap.appendChild(canvas);
+    els.regResult.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+
+  els.regAnotherBtn.addEventListener('click', ()=>{
+    els.regResult.style.display = 'none';
+    els.regName.focus();
+  });
+
+  els.downloadTicketBtn.addEventListener('click', ()=>{
+    if(!currentTicketCanvas) return;
+    const a = document.createElement('a');
+    a.href = currentTicketCanvas.toDataURL('image/png');
+    a.download = (currentTicket ? currentTicket.ticketId : 'ticket') + '.png';
+    a.click();
+  });
+
+  els.printTicketBtn.addEventListener('click', ()=>{
+    if(!currentTicketCanvas) return;
+    const dataUrl = currentTicketCanvas.toDataURL('image/png');
+    const w = window.open('', '_blank');
+    w.document.write('<img src="'+dataUrl+'" style="width:100%;max-width:420px;" onload="window.print()">');
+    w.document.close();
+  });
+
+  // ---------- Tickets list ----------
+  async function refreshTicketsList(q){
+    els.ticketsList.innerHTML = '<div class="empty-state">Loading tickets…</div>';
+    try{
+      const url = API + '/api/tickets' + (q ? ('?q=' + encodeURIComponent(q)) : '');
+      const res = await fetch(url);
+      const tickets = await res.json();
+      els.countPill.textContent = tickets.length + (q ? ' match' + (tickets.length===1?'':'es') : ' registered');
+      renderTicketRows(tickets);
+    }catch(e){
+      els.ticketsList.innerHTML = '<div class="empty-state">Could not load tickets — check your connection.</div>';
+    }
+  }
+
+  function renderTicketRows(recs){
+    if(recs.length === 0){
+      els.ticketsList.innerHTML = '<div class="empty-state">No tickets yet. Register someone to get started.</div>';
+      return;
+    }
+    els.ticketsList.innerHTML = recs.map(r => `
+      <div class="ticket-row" data-id="${r.ticketId}">
+        <div class="info">
+          <div class="name">${escapeHtml(r.name)}</div>
+          <div class="meta">${escapeHtml(r.nic)} · ${r.ticketId} · ${r.numberOfPeople||1}p</div>
+        </div>
+        <div class="badge ${r.status === 'used' ? 'badge-used' : 'badge-valid'}">${r.status === 'used' ? 'Used' : 'Valid'}</div>
+      </div>
+    `).join('');
+    els.ticketsList.querySelectorAll('.ticket-row').forEach(row=>{
+      row.addEventListener('click', async ()=>{
+        try{
+          const res = await fetch(API + '/api/tickets/' + row.dataset.id);
+          if(res.ok){
+            const ticket = await res.json();
+            document.querySelector('.tab-btn[data-tab="register"]').click();
+            await showRegResult(ticket);
+          }
+        }catch(e){}
+      });
+    });
+  }
+
+  let searchTimeout;
+  els.searchInput.addEventListener('input', ()=>{
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(()=> refreshTicketsList(els.searchInput.value.trim()), 250);
+  });
+
+  // ---------- Scan ----------
+  els.startScanBtn.addEventListener('click', startScanning);
+  els.stopScanBtn.addEventListener('click', stopScanning);
+
+  async function startScanning(){
+    els.reader.style.display = 'block';
+    els.scanPlaceholder.style.display = 'none';
+    els.startScanBtn.style.display = 'none';
+    els.stopScanBtn.style.display = 'block';
+    html5QrCode = new Html5Qrcode('reader');
+    try{
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: 230 },
+        onScanSuccess,
+        ()=>{}
+      );
+    }catch(err){
+      toast('Camera unavailable — try a new browser tab, or use manual check below.');
+      stopScanning();
+    }
+  }
+
+  async function stopScanning(){
+    if(html5QrCode){
+      try{ await html5QrCode.stop(); html5QrCode.clear(); }catch(e){}
+      html5QrCode = null;
+    }
+    els.reader.style.display = 'none';
+    els.scanPlaceholder.style.display = 'block';
+    els.startScanBtn.style.display = 'block';
+    els.stopScanBtn.style.display = 'none';
+  }
+
+  async function onScanSuccess(decodedText){
+    if(scanLocked) return;
+    scanLocked = true;
+    await processTicketId(decodedText.trim());
+    setTimeout(()=>{ scanLocked = false; }, 1800);
+  }
+
+  els.manualCheckBtn.addEventListener('click', async ()=>{
+    const id = els.manualId.value.trim().toUpperCase();
+    if(!id){ toast('Enter a ticket ID'); return; }
+    await processTicketId(id);
+  });
+
+  async function processTicketId(id){
+    try{
+      const res = await fetch(API + '/api/checkin/' + encodeURIComponent(id), { method: 'POST' });
+      const data = await res.json();
+      if(!data.found){ renderScanResult('notfound', null); return; }
+      renderScanResult(data.alreadyUsed ? 'used' : 'valid', data.ticket);
+    }catch(e){
+      toast('Could not reach the server — check your connection.');
+    }
+  }
+
+  function renderScanResult(kind, rec){
+    let html = '';
+    if(kind === 'notfound'){
+      html = `<div class="scan-result notfound"><div class="scan-status">Ticket not found</div><div class="scan-sub">Check the ID and try again</div></div>`;
+    } else if(kind === 'used'){
+      const t = rec.usedAt ? new Date(rec.usedAt).toLocaleTimeString() : '';
+      html = `<div class="scan-result used"><div class="scan-status">Already used</div><div class="scan-name">${escapeHtml(rec.name)}</div><div class="scan-sub">${escapeHtml(rec.nic)} · ${rec.ticketId} · ${rec.numberOfPeople||1}p</div><div class="scan-sub">First checked in at ${t}</div></div>`;
+    } else {
+      html = `<div class="scan-result valid"><div class="scan-status">Checked in ✓</div><div class="scan-name">${escapeHtml(rec.name)}</div><div class="scan-sub">${escapeHtml(rec.nic)} · ${rec.ticketId} · ${rec.numberOfPeople||1}p</div></div>`;
+    }
+    els.scanResultBox.innerHTML = html;
+  }
+
+  // ---------- Init ----------
+  refreshCount();
+})();
+</script>
+</body>
+</html>
